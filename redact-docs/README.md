@@ -113,6 +113,8 @@ nexus run --no-daemon --no-sandbox redact-docs:1.1.0 -p "[profile=client-a] @$PW
 
 A profile can turn Tier B classes off, turn health content on (`"enable": ["HEALTH_INFO"]`), add your own ID formats, and list terms that must always (`deny`) or never (`allow`) be redacted. Tier A classes cannot be turned off. A profile with an unknown class or a pattern that does not compile stops the run before the document is read. The profile's name is printed in the report's first line, so give profiles neutral names.
 
+For copy-paste profiles that strip company, client, vendor, product, project and domain names from contracts, board packs and business notes, see [docs/entities.md](docs/entities.md).
+
 Other prompt prefixes: `[selftest]` runs the bundled check, and `[verbose]` adds progress counts (never text). Text without `@` is redacted as given, but prefer a file: text on the command line lands in your shell history.
 
 ## Results and limits
@@ -147,6 +149,7 @@ Run these from the repo root. `build.sh` fetches the classifier's tokenizer file
 | `unit/requirements.lock` | Every Python package, pinned with its sha256 |
 | `unit/selftest/` | The fictitious intake form and its answer key |
 | `docs/pii-definition.md` | What counts as PII, class by class |
+| `docs/entities.md` | How-to and copy-paste profiles for company, client, product, project and domain names |
 | `tests/` | Unit tests for the rules and the taxonomy (not packed into the unit) |
 
 The tests use the Python standard library alone (checked on 3.11 and 3.14), with no models and no network:
