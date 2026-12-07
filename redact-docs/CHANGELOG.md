@@ -1,6 +1,6 @@
 # redact-docs changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-06)
 
 Secrets: API keys, tokens, private keys, seed phrases and passwords ([#1](https://github.com/rickmanelius/nexus/issues/1)).
 
