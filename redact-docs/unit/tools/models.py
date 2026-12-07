@@ -5,6 +5,7 @@ The classifier is found by its pinned digest in the same content-addressed
 store: first the directory holding NEXUS_MODEL_PATH, then the real user's
 ~/.nexusrun. NEXUS_MODEL_PATH_CLASSIFIER, if a later nexus sets it, wins.
 """
+import hashlib
 import json
 import os
 import pwd
@@ -50,10 +51,12 @@ def _check(path, pin, what):
         raise ModelError(f"{what} model in the store is incomplete or wrong")
     try:
         with open(path, "rb") as f:
-            f.read(1)
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
     except OSError:
         raise ModelError(f"{what} model exists but cannot be read; on Linux the nexus store must sit "
                          "under your home directory for the sandbox to allow it", needs_install=False) from None
+    if digest != pin["sha256"]:
+        raise ModelError(f"{what} model sha256 mismatch")
     return path
 
 

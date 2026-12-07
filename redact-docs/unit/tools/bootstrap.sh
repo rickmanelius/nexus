@@ -23,11 +23,14 @@ if [ ! -f "$VENV/.complete" ]; then
   echo "redact: first run: installing hash-locked Python packages into $VENV (one time)" >&2
   rm -rf "$VENV"
   mkdir -p "$(dirname "$VENV")"
-  if [ -d "$DIR/vendor/wheels" ]; then SRC="--no-index --find-links $DIR/vendor/wheels"; else SRC="--index-url https://pypi.org/simple"; fi
-  # shellcheck disable=SC2086
+  if [ -d "$DIR/vendor/wheels" ]; then
+    set -- --no-index --find-links "$DIR/vendor/wheels"
+  else
+    set -- --index-url https://pypi.org/simple
+  fi
   "$SYS" -m venv "$VENV" >&2 \
     && "$VENV/bin/python" -m pip install -q --isolated --disable-pip-version-check --no-deps \
-         --require-hashes --only-binary=:all: $SRC -r "$LOCK" >&2 \
+         --require-hashes --only-binary=:all: "$@" -r "$LOCK" >&2 \
     && "$VENV/bin/python" -E -s -c 'import onnxruntime, tokenizers, numpy, anydoc' >&2 \
     && : > "$VENV/.complete" \
     || { echo "redact: error: setup: dependency install failed" >&2; rm -rf "$VENV"; exit 1; }

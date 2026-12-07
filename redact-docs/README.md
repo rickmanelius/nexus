@@ -12,7 +12,7 @@ OPENAI_API_KEY=<the key>                     ->   OPENAI_API_KEY=[SECRET_1]
 
 Labels stay and values go, and a value gets the same placeholder everywhere it appears, so the cleaned document still reads correctly. (All data in these examples is fictitious.)
 
-Version 1.1.0. Published as `ghcr.io/rickmanelius/redact-docs:1.1.0`.
+Version 1.1.0. Published as `ghcr.io/rickmanelius/redact-docs:1.1.0` (manifest-only, 1.9 MB) and `ghcr.io/rickmanelius/redact-docs:1.1.0-sealed` (models and Python wheels included, ~2.9 GB / 2.7 GiB).
 
 ## Quickstart
 
@@ -36,6 +36,18 @@ Then clean your own file. Give an absolute path after `@`:
 ```sh
 nexus run --no-daemon --no-sandbox redact-docs:1.1.0 -p "@$PWD/my-document.pdf" > cleaned.md
 ```
+
+### Sealed (offline / airgapped) tag
+
+For machines without outbound access to Hugging Face or PyPI, pull `1.1.0-sealed` instead. It embeds both models as separate OCI layers (2.3 GiB LLM + 188 MiB classifier) and bundles the hash-locked Python wheels (217 MB, macOS arm64 and Linux x86_64 for Python 3.12 to 3.14):
+
+```sh
+nexus pull ghcr.io/rickmanelius/redact-docs:1.1.0-sealed
+nexus install --yes redact-docs:1.1.0-sealed
+nexus run --no-daemon --no-sandbox redact-docs:1.1.0-sealed -p "[selftest]"
+```
+
+After the pull, nothing else is downloaded. `nexus install` confirms both models are included, the first run installs the Python venv from the bundled wheels with `--no-index`, and every pinned sha256 (both models, every wheel and the BIP-39 word list) is checked before any document is read. For sneakernet transfer, export on a connected host with `nexus export redact-docs:1.1.0-sealed redact-docs-1.1.0-sealed.nx` and import offline with `nexus import`.
 
 About the flags:
 
@@ -71,7 +83,7 @@ No original value is printed anywhere: not in the table, not in error messages. 
 
 One run goes through these steps in order:
 
-1. **Checks first.** The profile, both models, llama.cpp and the seed word list (checked against its sha256) must be present before the document is read.
+1. **Checks first.** The profile, llama.cpp, the seed word list and both models must be present and match their pinned sha256 before the document is read.
 2. **Local conversion.** [anydoc](https://github.com/firecrawl/anydoc) turns the file into Markdown with its native converter only. Hosted OCR is never called, so scanned PDFs that need OCR are refused.
 3. **Rules.** Emails, URLs, IP addresses, phone numbers, dates, valid SSNs, card numbers (Luhn), Medicare numbers and VINs are caught by their format. Routing numbers, member IDs, account numbers and other digit runs are caught when a label sits just before them, even when their checksum fails. Secrets are caught here too, so they never depend on the models: API keys and tokens by their published prefix, private key blocks, seed phrases from the BIP-39 word list, the value of a setting such as `OPENAI_API_KEY=` or `"password":`, the field after a password label, and table columns headed by one.
 4. **Classifier.** [GLiNER-PII](https://huggingface.co/knowledgator/gliner-pii-base-v1.0) runs on what the rules left, on onnxruntime, and finds names, addresses, cities and organizations.
@@ -125,7 +137,8 @@ For secrets, the tests include a fictitious IT handover note with 23 planted sec
 
 Known limits:
 
-- **macOS has no sandbox.** There, "nothing leaves the machine" rests on the unit's own code: the pipeline switches off Python's network calls, conversion never calls hosted OCR, and llama.cpp gets the text on stdin. After setup the unit also runs with all network denied. On Linux the nexus sandbox limits file access, but the unit declares `network` for its first-run package install, so it does not block egress.
+- **macOS has no sandbox.** There, "nothing leaves the machine" rests on the unit's own code: the pipeline switches off Python's network calls, conversion never calls hosted OCR, and llama.cpp gets the text on stdin. After setup the unit also runs with all network denied (and the sealed variant runs with all network denied from the first run). On Linux the nexus sandbox limits file access: the manifest-only unit declares `network` for its first-run package install, while the sealed unit declares `storage` only so egress stays blocked on every run.
+- **Sealed wheels cover macOS arm64 and Linux x86_64 (Python 3.12 to 3.14).** Other platforms or Python versions need the manifest-only build.
 - **English, born-digital documents.** No OCR for scanned pages.
 - **Combinations.** Each value is judged on its own. A rare mix of harmless details (a small town, an age and a job) can still point to one person.
 - **Secrets it does not know.** A random-looking string with no label, no known prefix and no setting name that gives it away is kept: guessing by randomness alone would also take hashes and IDs. Seed phrases are caught in English BIP-39 only, not Monero's 25 words, SLIP-39 shares or other languages, and a phrase made mostly of common English words is taken for prose. Wallet addresses are not redacted.
@@ -134,11 +147,12 @@ Known limits:
 ## Build it yourself
 
 ```sh
-redact-docs/build.sh
+redact-docs/build.sh            # manifest-only: redact-docs:1.1.0
+redact-docs/build.sh --seal     # sealed:        redact-docs:1.1.0-sealed
 nexus install --yes redact-docs:1.1.0
 ```
 
-Run these from the repo root. `build.sh` fetches the classifier's tokenizer files, checks their sha256, then runs `nexus build`. `unit/` is exactly what the published artifact contains, apart from those three tokenizer files.
+Run these from the repo root. `build.sh` fetches the classifier's tokenizer files, checks their sha256, then runs `nexus build`. With `--seal`, it stages a temporary copy of `unit/`, bundles hash-locked Python wheels for macOS arm64 and Linux x86_64 (Python 3.12 to 3.14), removes `network` from `capabilities`, sets the version to `1.1.0-sealed`, and runs `nexus build --seal`. `unit/` is what the manifest-only artifact contains, apart from those three tokenizer files.
 
 | Path | What it is |
 |---|---|
